@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Flappy Bird</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            background-color: #1a1a2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            border: 3px solid #fff;
+            border-radius: 4px;
+            background-color: #70c5ce;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+            max-width: 100vw;
+            max-height: 100vh;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="320" height="480"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// Kuzenin Fotoğrafı Kodun İçinde Gömülü (Base64)
+const cousinImg = new Image();
+cousinImg.src = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARERER4RHCAaGi5SC0lLU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1VTU1X/wAARCAEgASADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19j2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnA0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIR00003/2Q=="; // Temsili veri
+
+let bird = {
+    x: 50,
+    y: 200,
+    width: 38,
+    height: 38,
+    gravity: 0.25,
+    lift: -5.5,
+    velocity: 0
+};
+
+let pipes = [];
+const pipeWidth = 52;
+const pipeGap = 125;
+let frameCount = 0;
+let score = 0;
+let highScore = 0;
+let gameOver = false;
+let gameStarted = false;
+
+// Kontroller
+function flap() {
+    if (!gameStarted) {
+        gameStarted = true;
+    }
+    if (gameOver) {
+        resetGame();
+    } else {
+        bird.velocity = bird.lift;
+    }
+}
+
+window.addEventListener("keydown", e => { if (e.code === "Space") flap(); });
+canvas.addEventListener("touchstart", e => { e.preventDefault(); flap(); }, {passive: false});
+canvas.addEventListener("click", flap);
+
+function resetGame() {
+    bird.y = 200;
+    bird.velocity = 0;
+    pipes = [];
+    score = 0;
+    frameCount = 0;
+    gameOver = false;
+    gameStarted = true;
+}
+
+// Orijinal Flappy Bird Boru Çizimi
+function drawPipe(x, topHeight, bottomHeight) {
+    // Üst Boru
+    ctx.fillStyle = "#73bf2e";
+    ctx.fillRect(x, 0, pipeWidth, topHeight);
+    ctx.fillStyle = "#538d22";
+    ctx.fillRect(x + pipeWidth - 8, 0, 8, topHeight);
+    ctx.fillStyle = "#8edb45";
+    ctx.fillRect(x, 0, 6, topHeight);
+    
+    // Üst Boru Başlığı
+    ctx.fillStyle = "#73bf2e";
+    ctx.fillRect(x - 3, topHeight - 20, pipeWidth + 6, 20);
+    ctx.strokeStyle = "#2e5211";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 3, topHeight - 20, pipeWidth + 6, 20);
+
+    // Alt Boru
+    const bottomY = canvas.height - bottomHeight;
+    ctx.fillStyle = "#73bf2e";
+    ctx.fillRect(x, bottomY, pipeWidth, bottomHeight);
+    ctx.fillStyle = "#538d22";
+    ctx.fillRect(x + pipeWidth - 8, bottomY, 8, bottomHeight);
+    ctx.fillStyle = "#8edb45";
+    ctx.fillRect(x, bottomY, 6, bottomHeight);
+
+    // Alt Boru Başlığı
+    ctx.fillStyle = "#73bf2e";
+    ctx.fillRect(x - 3, bottomY, pipeWidth + 6, 20);
+    ctx.strokeRect(x - 3, bottomY, pipeWidth + 6, 20);
+}
+
+function update() {
+    if (!gameStarted || gameOver) return;
+
+    bird.velocity += bird.gravity;
+    bird.y += bird.velocity;
+
+    // Zemin ve Tavan
+    if (bird.y + bird.height >= canvas.height || bird.y <= 0) {
+        gameOver = true;
+    }
+
+    // Boru Üretimi
+    frameCount++;
+    if (frameCount % 90 === 0) {
+        let topHeight = Math.floor(Math.random() * (canvas.height - pipeGap - 120)) + 40;
+        pipes.push({
+            x: canvas.width,
+            top: topHeight,
+            bottom: canvas.height - topHeight - pipeGap,
+            passed: false
+        });
+    }
+
+    // Boru Hareketi ve Çarpışma
+    for (let i = 0; i < pipes.length; i++) {
+        let p = pipes[i];
+        p.x -= 2;
+
+        if (
+            bird.x < p.x + pipeWidth &&
+            bird.x + bird.width > p.x &&
+            (bird.y < p.top || bird.y + bird.height > canvas.height - p.bottom)
+        ) {
+            gameOver = true;
+        }
+
+        if (p.x + pipeWidth < bird.x && !p.passed) {
+            score++;
+            if (score > highScore) highScore = score;
+            p.passed = true;
+        }
+    }
+
+    if (pipes.length > 0 && pipes[0].x < -pipeWidth) {
+        pipes.shift();
+    }
+}
+
+function draw() {
+    // Arka Plan (Sky Blue)
+    ctx.fillStyle = "#70c5ce";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Boruları Çiz
+    pipes.forEach(p => drawPipe(p.x, p.top, p.bottom));
+
+    // Zemin Çizimi
+    ctx.fillStyle = "#ded895";
+    ctx.fillRect(0, canvas.height - 20, canvas.width, 20);
+    ctx.fillStyle = "#73bf2e";
+    ctx.fillRect(0, canvas.height - 20, canvas.width, 4);
+
+    // Karakter (Kuzen Yüzü Daire Şeklinde)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(bird.x + bird.width/2, bird.y + bird.height/2, bird.width/2, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    
+    // Yüzü Tam Sığdır
+    ctx.drawImage(cousinImg, bird.x, bird.y, bird.width, bird.height);
+    ctx.restore();
+
+    // Daire Etrafına Siyah Çerçeve
+    ctx.beginPath();
+    ctx.arc(bird.x + bird.width/2, bird.y + bird.height/2, bird.width/2, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#533846";
+    ctx.stroke();
+
+    // Skor Tablosu
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 3;
+    ctx.font = "bold 32px Arial";
+    ctx.textAlign = "center";
+
+    if (!gameStarted) {
+        ctx.strokeText("Başlamak için Tıkla", canvas.width / 2, canvas.height / 2);
+        ctx.fillText("Başlamak için Tıkla", canvas.width / 2, canvas.height / 2);
+    } else if (gameOver) {
+        ctx.strokeText("Oyun Bitti", canvas.width / 2, canvas.height / 2 - 30);
+        ctx.fillText("Oyun Bitti", canvas.width / 2, canvas.height / 2 - 30);
+        
+        ctx.font = "bold 20px Arial";
+        ctx.strokeText("Skor: " + score, canvas.width / 2, canvas.height / 2 + 10);
+        ctx.fillText("Skor: " + score, canvas.width / 2, canvas.height / 2 + 10);
+        
+        ctx.strokeText("Tekrar Oynamak İçin Tıkla", canvas.width / 2, canvas.height / 2 + 50);
+        ctx.fillText("Tekrar Oynamak İçin Tıkla", canvas.width / 2, canvas.height / 2 + 50);
+    } else {
+        ctx.strokeText(score, canvas.width / 2, 60);
+        ctx.fillText(score, canvas.width / 2, 60);
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
